@@ -33,6 +33,47 @@ const PEZZO = 'testo|post|didascalia|descrizione|caption|copy|bozza|version[ei]|
 const OPENER = '(?:(?:sure|certainly|of course|absolutely|great)[!,.:]?\\s+)?here(?:[\'’]s| is| are)\\s+';
 const B = '(?<![\\p{L}\\d])', E = '(?![\\p{L}\\d])'; // word edges that also work with accents
 
+// The chatbot's closing offer to whoever asked for the text: "Vuoi che lo renda più breve?"
+// "Do you want me to…" alone is not enough ("…me to call you?"): it must also offer to change a text.
+// START: the offer may close a paragraph, not only stand on its own line.
+const START = '(?<=(?:^|[.!?…:;)»”"—–]\\s)[^\\p{L}\\p{N}]{0,6})';
+const NETWORK = 'instagram|linkedin|facebook|tiktok|threads|twitter';
+const OFFERS = [
+  // English
+  {
+    ask: `${START}(?:(?:and|also|or|so),? )?(?:(?:would you (?:like|prefer)|do you want|want|(?:(?:just )?let me know )?if you(?:['’]d| would)? (?:like|want|prefer)) me to|if you(?:['’]d| would)? (?:like|want|prefer),? i can) (?:(?:also|even) )?`,
+    does: [
+      `(?:make|keep) (?:it|this|that|(?:the|this|your) (?:caption|post|text|copy|draft|tone|headline|intro|hook|paragraph|version)) (?:(?:a|bit|little|slightly|even|much|sound|feel|read) ){0,4}(?:shorter|longer|punchier|snappier|catchier|funnier|wittier|simpler|friendlier|clearer|(?:more|less) (?:formal|casual|professional|conversational|friendly|persuasive|playful|engaging|concise|direct|personal|detailed|technical|emotional|salesy|natural|humorous|fun|creative))`,
+      '(?:rewrite|rephrase|reword|paraphrase|proofread|shorten|condense|translate) (?:it|this|that)',
+      '(?:rewrite|rephrase|reword|paraphrase|proofread|shorten|condense|translate|adjust|adapt|change|tweak|edit|polish|refine|trim|expand) (?:the|this|your) (?:caption|post|text|copy|draft|tone|headline|intro|hook|paragraph|wording)',
+      `(?:adapt|adjust|tailor|tweak|turn|convert|optimi[sz]e|format) (?:it|this) (?:for|to|into) [^.!?]{0,40}(?:${NETWORK}|thread|carousel|tone|audience|platform)`,
+      '(?:add|include|suggest|give|try|draft|write|create|generate|provide|make|prepare|come up with) (?!(?:you )?the )[^.!?]{0,60}(?:versions?|variations?|hashtags?|emojis?|captions?|headlines?|taglines?|call[- ]to[- ]action)',
+    ],
+  },
+  // Spanish
+  {
+    ask: `(?:¿|${START})(?:(?:y|o|tambi[eé]n),? )?(?:(?:(?:av[ií]same|dime) )?(?:si )?(?:quieres?|quer[eé]s|prefieres?|(?:te|le) gustar[ií]a) que (?:yo )?(?:tambi[eé]n )?|si (?:lo )?(?:quieres?|prefieres?),? (?:tambi[eé]n )?puedo )`,
+    does: [
+      '(?:(?:te )?l[oa] (?:haga|hiciera|vuelva)|l[oa] deje|(?:hac[eé]r|volv[eé]r|dej[aá]r)(?:te)?l[oa]|(?:haga|hiciera|hacer) (?:el|la|este|esta) (?:texto|post|copy|publicaci[oó]n|descripci[oó]n)|suene|sonara) (?:(?:un|poco|algo|ligeramente|a[uú]n|mucho) ){0,2}(?:m[aá]s|menos) (?:cort[oa]|breve|larg[oa]|formal|informal|cercan[oa]|profesional|divertid[oa]|persuasiv[oa]|direct[oa]|conversacional|llamativ[oa]|emotiv[oa]|emocional|comercial|sencill[oa]|concis[oa]|natural|t[eé]cnic[oa]|juvenil|coloquial|creativ[oa]|impactante|detallad[oa]|amigable|din[aá]mic[oa])',
+      '(?:(?:te )?l[oa] (?:reescriba|reescribiera|reformule|reformulara|parafrasee|acorte|acortara|traduzca|tradujera)|(?:reescrib[ií]r|reformul[aá]r|acort[aá]r|traduc[ií]r)(?:te)?l[oa])',
+      '(?:te )?(?:reescriba|reformule|acorte|traduzca|ajuste|ajustara|cambie|cambiara|adapte|modifique|corrija|pula|reescribir|reformular|acortar|traducir|ajustar|cambiar|adaptar|modificar) (?:el|la|este|esta) (?:texto|post|copy|caption|publicaci[oó]n|descripci[oó]n|titular|p[aá]rrafo|redacci[oó]n|tono(?! de )(?! del (?!texto|post|copy)))',
+      `(?:(?:te )?l[oa] (?:adapte|adaptara|ajuste|ajustara|convierta|convirtiera|optimice)|(?:adapt[aá]r|ajust[aá]r|convert[ií]r|optimiz[aá]r)(?:te)?l[oa]) (?:a|para|en) [^.!?]{0,40}(?:${NETWORK}|hilo|carrusel|tono|p[uú]blico|red social)`,
+      '(?:(?:te|le|lo) ){0,2}(?:d[eé]|diera|proponga|propusiera|sugiera|escriba|redacte|prepare|haga|cree|genere|a[ñn]ada|a[ñn]adiera|agregue|agregara|incluya|ponga|pruebe|(?:dar|proponer|sugerir|escribir|redactar|preparar|hacer|crear|generar|a[ñn]adir|agregar|incluir)(?:te|le)?) (?!la |las )[^.!?]{0,60}(?:versi[oó]n|versiones|variaciones|hashtags?|emojis?|captions?|titulares|llamada a la acci[oó]n|tono m[aá]s)',
+    ],
+  },
+  // Italian
+  {
+    ask: `${START}(?:(?:e|o|oppure|certo|perfetto),? )?(?:(?:(?:fammi sapere|dimmi) )?(?:se )?(?:vuoi|vuole|vorresti|vorrebbe|preferisci|preferisce|desideri|desidera|(?:ti|le) piacerebbe) che (?:io )?|se (?:vuoi|vuole|preferisci|preferisce),? posso (?:anche )?)`,
+    does: [
+      '(?:(?:te )?l[oa] (?:renda|rendessi|faccia|facessi)|(?:render|far)(?:te)?l[oa]|(?:renda|rendessi|rendere) (?:il|la|questo|questa) (?:testo|post|copy|didascalia|descrizione|bozza|tono)|suoni|suonasse) (?:(?:un|po[\'’]|poco|ancora|molto|leggermente) ?){0,3}(?:pi[uù]|meno) (?:brev[ei]|cort[oa]|lung[oa]|formale|informale|professionale|amichevole|coinvolgente|persuasiv[oa]|dirett[oa]|semplice|concis[oa]|sintetic[oa]|accattivante|colloquiale|emozionale|emotiv[oa]|ironic[oa]|divertente|tecnic[oa]|naturale|commerciale|incisiv[oa]|dettagliat[oa]|discorsiv[oa]|scorrevole|creativ[oa])',
+      '(?:(?:te )?l[oa] (?:riscriva|riscrivessi|riformuli|riformulassi|parafrasi|accorci|accorciassi|traduca|traducessi)|(?:riscriver|riformular|accorciar|tradur)(?:te)?l[oa])',
+      '(?:ti )?(?:riscriva|riformuli|accorci|traduca|modifichi|modificassi|cambi|cambiassi|adatti|corregga|sistemi|riscrivere|riformulare|accorciare|tradurre|modificare|cambiare|adattare) (?:il|la|questo|questa) (?:testo|post|copy|caption|didascalia|descrizione|bozza|titolo|paragrafo|tono(?! d[ie] )(?! del(?:la)? (?!testo|post|copy|didascalia)))',
+      `(?:(?:te )?l[oa] (?:adatti|adattassi|trasformi|trasformassi|converta|ottimizzi)|(?:adattar|trasformar|convertir|ottimizzar)(?:te)?l[oa]) (?:a|ad|al|per|in) [^.!?]{0,40}(?:${NETWORK}|thread|carosello|tono|pubblico|social)`,
+      '(?:(?:te|ti|gli|le|ne|lo) ){0,2}(?:dia|dessi|proponga|proponessi|suggerisca|scriva|scrivessi|prepari|preparassi|faccia|facessi|crei|creassi|generi|aggiunga|aggiungessi|includa|inserisca|provi|(?:dar|proporr|suggerir|scriver|preparar|far|crear|generar|aggiunger|includer|inserir)(?:e|ti|gli|ne)) (?!la |le )[^.!?]{0,60}(?:version[ei]|variazioni|hashtag|emoji|caption|didascali[ae]|call to action|invito all[\'’]azione|tono pi[uù])',
+    ],
+  },
+].map(({ ask, does }) => ['chatbot reply', `${ask}(?:${does.join('|')})${E}`]);
+
 // [kind, regex, options]. warn: shown but does not block. plain: only where Markdown is not rendered.
 const RULES = [
   // 1. The chatbot's reply, pasted along with the text
@@ -46,6 +87,7 @@ const RULES = [
   ['chatbot reply', `^(?:certo[!,.]*\\s+|certamente[!,.]*\\s+)?ecco\\s+(?:(?:il|la|un|una|lo|due|tre|quattro|cinque|\\d+)\\s+)?(?:tuo |tua )?(?:[\\p{L}]+ ){0,2}?(?:${PEZZO})${E}[^.!?]*:\\s*$`],
   ['chatbot reply', `^(?:vuoi che (?:(?:te|ti|lo|la) ){0,2}(?:faccia|adatti|scriva|riscriva|prepari|crei|generi|accorci|traduca)|se vuoi,? posso (?:anche )?(?:fare|adattare|scrivere|riscrivere|preparare|creare|generare|accorciare)(?:ti|lo|la)?)${E}.*${B}(?:versione|versioni|testo|post|caption|tono|hashtag|linkedin|instagram|facebook)${E}`],
   ['chatbot reply', `^(?:i hope this helps|espero que te sirva|spero che ti sia utile)${E}`, { warn: true }],
+  ...OFFERS,
 
   // 2. Citation codes and tracking left by AI chats
   ['AI residue', 'oaicite|contentReference\\[|oai_citation|attributableIndex|【\\d+[†:][^】]*】|\\bturn\\d+(?:search|view|news|image|file)\\d+\\b'],

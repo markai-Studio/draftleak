@@ -25,6 +25,43 @@ for (const [kind, lines] of Object.entries(LEAKS)) {
   test(`blocks: ${kind}`, () => { for (const l of lines) assert.deepEqual(blocks(l), [kind], l); });
 }
 
+// The question a chatbot leaves at the end, and the ones a business asks its readers.
+const OFFERS = {
+  English: [
+    'Would you like me to make it shorter?', 'Do you want me to make this a bit more casual?', 'Want me to rewrite it?', 'Would you like me to rephrase this?',
+    'Want me to make the caption sound more professional?', 'Do you want me to adapt it for LinkedIn?', 'Would you like me to add some emojis?',
+    'Want me to suggest a few variations?', "Let me know if you'd like me to change the tone.", "If you'd like, I can make it punchier.", 'Fresh bread at 7. Want me to translate it?',
+  ],
+  Spanish: [
+    '¿Quieres que lo haga más corto?', '¿Quieres que lo haga ligeramente más formal?', '¿Quieres que lo haga un poco más formal?', '¿Quieres que lo reescriba?', '¿Te gustaría que lo hiciera más cercano?',
+    '¿Prefieres que suene más natural?', '¿Quiere que cambie el tono?', '¿Quieres que añada emojis?', '¿Quieres que te proponga otras versiones?',
+    '¿Quieres que lo convierta en un hilo?', 'Avísame si quieres que lo haga más breve.', 'Si quieres, puedo hacerlo más corto.', 'Pan recién hecho. ¿Quieres que te lo traduzca?',
+  ],
+  Italian: [
+    'Vuoi che lo renda più breve?', 'Vuoi che lo renda un po’ più formale?', "Vuoi che lo renda un po' più formale?", 'Vuoi che te lo riscriva?', 'Vorresti che lo rendessi più coinvolgente?',
+    'Preferisci che lo accorci?', 'Vuole che la renda più semplice?', 'Vuoi che cambi il tono?', 'Vuoi che aggiunga qualche hashtag?', 'Vuoi che ne faccia una versione più corta?',
+    'Vuoi che lo adatti per Instagram?', 'Fammi sapere se vuoi che lo renda più diretto.', 'Se vuoi, posso renderlo più breve.', 'Pane appena sfornato. Vuoi che lo traduca?', '"Vuoi che lo renda leggermente più breve?"',
+  ],
+};
+const QUESTIONS = {
+  English: [
+    'Would you like a free trial?', 'Do you want to make it shorter?', 'Want me to call you?', 'Would you like me to send it to your email?', 'Would you like us to make it longer?',
+    'Do you want me to add a candle to your cake?', 'Want me to give you the short version?', 'Would you like me to make it gluten free?', 'How do you want me to rewrite it?', 'Want a bigger print?',
+  ],
+  Spanish: [
+    '¿Quieres que te llamemos?', '¿Quieres una versión más grande?', '¿Quieres que tu texto venda más?', '¿Quieres que lo hagamos más corto?', '¿Quieres que te lo envíe a casa?',
+    '¿Quieres que te dé la versión corta?', '¿Quieres que lo haga sin gluten?', '¿Quieres que tu inglés suene más natural?', '¿Quieres que cambie el tono de tu pelo?', '¿Te gustaría que te preparara un café?',
+  ],
+  Italian: [
+    'Vuoi una stampa più grande?', 'Vuoi che ti chiamiamo?', 'Vuoi che lo rendiamo più corto?', 'Vuoi che il tuo sito sia più veloce?', 'Vuoi che ti dia la versione breve?',
+    'Vuoi che te lo spedisca a casa?', 'Vuoi che lo renda senza glutine?', 'Vuoi che il tuo inglese suoni più naturale?', 'Vuoi che ti prepari un caffè?', 'Vuoi rendere la tua casa più semplice?', 'Vuoi che aggiunga una dedica alla torta?',
+  ],
+};
+for (const lang of Object.keys(OFFERS)) {
+  test(`blocks the chatbot's closing offer: ${lang}`, () => { for (const l of OFFERS[lang]) assert.deepEqual(blocks(l), ['chatbot reply'], l); });
+  test(`leaves questions to the reader alone: ${lang}`, () => { for (const l of QUESTIONS[lang]) assert.deepEqual(check(l), [], l); });
+}
+
 test('leaves normal text alone', () => {
   for (const l of [
     "Here's the recipe:", 'Here is what we learned.', 'Photo: Jane Doe / Unsplash', 'Foto: Ana Ruiz', 'Note: doors open at 8.', 'Hours: 9 to 5',
@@ -62,6 +99,6 @@ test('command line exit codes', () => {
 
 test('stays fast on hostile input', () => {
   const start = Date.now();
-  for (const s of ['[', '{{', '<a', '**a', '<!', 'here is a ', '¿quieres que haga ']) check(s.repeat(5000));
+  for (const s of ['[', '{{', '<a', '**a', '<!', 'here is a ', '¿quieres que haga ', 'vuoi che ne faccia ', '. want me to add ', '" * ']) check(s.repeat(5000));
   assert.ok(Date.now() - start < 2000);
 });
