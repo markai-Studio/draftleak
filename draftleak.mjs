@@ -15,9 +15,13 @@ const FIELD = new Set((
   'tuo tua il lo di qui inserisci aggiungi nome cognome azienda prodotto servizio data ora città citta indirizzo telefono numero prezzo titolo luogo sito'
 ).split(' '));
 
+// These only count next to a word that names a field: [nombre y apellidos], [order number], but not [the order].
+const EXTRA = new Set('y e s d apellidos completo completa mail electrónico electronico order booking invoice pedido reserva factura ordine prenotazione fattura'.split(' '));
+const HEAD = new Set('name names surname number date address nombre apellido número numero fecha dirección direccion correo nome cognome data indirizzo'.split(' '));
+
 // Openings that give a blank away whatever comes next: [insert your best offer], [nombre del local], [nome del ristorante].
 // The second line keeps real editor's notes out: [name withheld], [nombre ficticio].
-const BLANK_START = /^(?:(?:insert|enter|your|inserta|insertar|inserte|escribe|pon|tu|tus|inserisci|scrivi|il tuo|la tua|tuo|tua)|(?:name|date|link|price|address|title|number|nombre|fecha|hora|enlace|precio|direcci[oó]n|t[ií]tulo|n[uú]mero|nome|data|ora|prezzo|indirizzo|titolo|numero) (?:of|for|to|here|de|del|al|aqu[ií]|di|dello|della|dell['’]|qui))(?=\s|['’]|$)/iu;
+const BLANK_START = /^(?:(?:insert|enter|your|inserta|insertar|inserte|escribe|pon|tu|tus|inserisci|scrivi|il tuo|la tua|tuo|tua)|(?:name|date|link|price|address|title|number|nombre|fecha|hora|enlace|precio|direcci[oó]n|t[ií]tulo|n[uú]mero|nome|data|ora|prezzo|indirizzo|titolo|numero) (?:of|for|to|here|de|del|al|aqu[ií]|di|dello|della|dell|qui))(?=\s|['’]|$)/iu;
 const EDITOR_NOTE = /withheld|redacted|changed|omitted|ficticio|cambiad|omitid|reservad|fittizi|cambiat|omess|di fantasia/iu;
 
 // Labels that only make sense to whoever wrote the draft.
@@ -112,14 +116,33 @@ const RULES = [
   ['raw markup', '<!--|-->|</?(?:p|br|div|span|strong|b|em|i|ul|li|a|h[1-6])\\b[^<>]{0,300}>', { plain: true }],
 ].map(([kind, source, o = {}]) => ({ kind, re: new RegExp(source, o.exact ? 'gu' : 'giu'), ...o }));
 
-// [Your Name], {nombre}, <City Name>… but not [1], [sic], a [Markdown link](…) or an HTML <title>
-function blanks(line) {
-  return [...line.matchAll(/\[([^\][]{2,60})\](?!\(|\[|:)|(?<![{$])\{([^{}]{2,60})\}|<(\p{Lu}[^<>]{1,60})>/gu)].filter((m) => {
-    const inside = (m[1] ?? m[2] ?? m[3]).trim();
-    if (EDITOR_NOTE.test(inside)) return false;
-    if (!m[2] && BLANK_START.test(inside.replace(/[_-]+/g, ' '))) return true;
-    const words = inside.toLowerCase().split(/[\s_/'’-]+/).filter(Boolean);
-    return words.length > 0 && words.every((w) => FIELD.has(w));
+function isBlank(inside, braces = false) {
+  if (EDITOR_NOTE.test(inside)) return false;
+  if (!braces && BLANK_START.test(inside.replace(/[_-]+/g, ' '))) return true;
+  const words = inside.toLowerCase().split(/[\s_/'’-]+/).filter(Boolean);
+  if (!words.length || !words.every((w) => FIELD.has(w) || EXTRA.has(w))) return false;
+  return words.every((w) => FIELD.has(w)) || (!/^[ye]$/.test(words[0]) && words.some((w) => HEAD.has(w)));
+}
+
+// A Markdown link definition: [text]: https://… A colon alone is not enough: "Hi [customer name]: thanks" is a blank.
+const DEFINITION = /^[\s>]*\[([^\][]{1,200})\]:\s*(?:<|[a-z][a-z\d+.-]*:\S|www\.|[#/]\S|\.{1,2}\/|[\w/-][\w./-]*\.[a-z])/i;
+const label = (s) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+// [Your Name], {nombre}, <City Name>… but not [1], [sic], a [link](…), a [link][ref] or an HTML <title>
+function blanks(line, defined) {
+  const start = line.match(/^[\s>*_-]*/)[0].length;
+  const all = [...line.matchAll(/\[([^\][]{2,60})\]|(?<![{$])\{([^{}]{2,60})\}|<(\p{Lu}[^<>]{1,60})>/gu)];
+  const blank = all.map((m) => isBlank((m[1] ?? m[2] ?? m[3]).trim(), Boolean(m[2])) && !(m[1] && defined.has(label(m[1]))));
+  return all.filter((m, i) => {
+    if (!blank[i]) return false;
+    if (!m[1]) return true;
+    const end = m.index + m[0].length;
+    if (line[end] === '(') return false;
+    // [text][ref] is a link; [First name][Last name] is two blanks.
+    if (line[end] === '[' && !(all[i + 1]?.index === end && blank[i + 1])) return false;
+    if (line[m.index - 1] === ']' && !(i && all[i - 1].index + all[i - 1][0].length === m.index && blank[i - 1])) return false;
+    // "[Client]: I loved it" opening a line is a label, not a blank.
+    return !(line[end] === ':' && m.index === start && /^\s*[^\s_-]+\s*$/.test(m[1]) && /\S/.test(line.slice(end + 1, end + 40)));
   });
 }
 
@@ -129,6 +152,7 @@ export function check(text, { markdown = false, allow = [] } = {}) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
   // Front matter (the "title: …" block on top of a Markdown post) is data, not text.
   const front = markdown && lines[0].trim() === '---' && /^[\w-]+:/.test(lines[1] || '') ? lines.indexOf('---', 1) : -1;
+  const defined = new Set(lines.map((l) => l.match(DEFINITION)).filter(Boolean).map((m) => label(m[1])));
   let fence = false;
   lines.forEach((raw, i) => {
     let line = raw;
@@ -144,7 +168,7 @@ export function check(text, { markdown = false, allow = [] } = {}) {
       found.push({ line: i + 1, column: m.index + 1, kind, text: raw.trim(), warn });
     };
     for (const r of RULES) if (!(r.plain && markdown)) for (const m of line.matchAll(r.re)) add(m, r.kind, r.warn);
-    for (const m of blanks(line)) add(m, 'empty placeholder');
+    for (const m of blanks(line, defined)) add(m, 'empty placeholder');
   });
   return found;
 }

@@ -72,6 +72,29 @@ test('leaves normal text alone', () => {
   ]) assert.deepEqual(check(l), [], l);
 });
 
+test('blocks blanks of several words, whatever comes after them', () => {
+  for (const blank of [
+    '[nombre del cliente]', '[nombre y apellidos]', '[nombre completo]', '[número de pedido]', '[correo electrónico]', '[tu nombre]',
+    '[customer name]', "[customer's name]", '[name of the customer]', '[order number]', '[Your Name]',
+    '[nome del cliente]', '[nome e cognome]', "[nome dell'azienda]", "[numero d'ordine]", '[il tuo nome]',
+  ]) for (const after of [': gracias', ', thanks', '. Grazie', ':', '', ' x', '; x', '! x']) {
+    for (const before of ['Hola, ', '']) assert.deepEqual(blocks(before + blank + after), ['empty placeholder'], before + blank + after);
+  }
+  for (const l of ['Hola [nombre], gracias.', 'Hola [nombre]: gracias.', 'Hi [name]: thanks', 'Ciao [nome]: grazie', '[Nombre][Apellido]', 'Hi [First name][Last name]:']) assert.deepEqual(blocks(l), ['empty placeholder'], l);
+});
+
+test('leaves links, checkboxes, notes and asides in brackets alone', () => {
+  for (const markdown of [true, false]) for (const l of [
+    '[nombre del cliente]: https://a.b/c', '[your name]: <https://a.b> "Title"', '  [link]: /about', '[sito web]: ./pagina.md', '[link]: page.html', '[tu correo]: mailto:a@b.co',
+    'Read [our guide][link] today', 'Lee [la guía][enlace]: es corta', '[customer name][1]', '[link][]', 'See [link].\n\n[link]: https://a.b', '[Website][link]\n[link]: https://a.b',
+    '- [ ] nombre', '- [x] done', 'Dato [1]: fuente', 'Dato [1], [2].', '[^1]: nota', 'He said "teh" [sic]: odd', 'Uno [...]: dos', 'Uno […], dos',
+    'Ana [name withheld]: "yes"', 'Marta [nombre ficticio]: «sí»', 'Marco [nome di fantasia]: sì', '[risas]: jaja', '[Applause]: thanks', '[ver perfil]: abajo', '[Client]: I loved it', '[Cliente]: me encantó',
+    'Then [the order] arrived', 'Llegó [y la fecha] cambió',
+  ]) assert.deepEqual(check(l, { markdown }), [], l);
+  assert.deepEqual(check('See [customer name](docs.html)', { markdown: true }), []);
+  assert.deepEqual(check('See [customer name](https://a.b)', { markdown: true }), []);
+});
+
 test('Markdown files keep their Markdown', () => {
   const md = '---\ncaption: x\n---\n# Title\n\n**bold** and [a link](https://a.b)\n\n- [x] done\n\n```\nTODO: in code\n```\n\nUse `{{name}}` here.';
   assert.deepEqual(check(md, { markdown: true }), []);
@@ -92,6 +115,7 @@ test('command line exit codes', () => {
   const run = (input, ...a) => spawnSync(process.execPath, [fileURLToPath(new URL('./draftleak.mjs', import.meta.url)), ...a], { input, encoding: 'utf8' });
   assert.equal(run('Fresh bread every morning.').status, 0);
   assert.equal(run('Photo: none').status, 1);
+  assert.equal(run('Hola, [nombre del cliente]: gracias por tu compra.').status, 1);
   assert.equal(run('', 'does-not-exist.txt').status, 2);
   assert.equal(run('x', '--nope').status, 2);
   assert.equal(JSON.parse(run('Photo: none', '--json').stdout)[0].kind, 'internal note');
@@ -99,6 +123,6 @@ test('command line exit codes', () => {
 
 test('stays fast on hostile input', () => {
   const start = Date.now();
-  for (const s of ['[', '{{', '<a', '**a', '<!', 'here is a ', '¿quieres que haga ', 'vuoi che ne faccia ', '. want me to add ', '" * ']) check(s.repeat(5000));
+  for (const s of ['[', '{{', '<a', '**a', '<!', 'here is a ', '¿quieres que haga ', 'vuoi che ne faccia ', '. want me to add ', '" * ', '[nombre]:', '[name][name]', '[a]: a.']) check(s.repeat(5000));
   assert.ok(Date.now() - start < 2000);
 });

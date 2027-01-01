@@ -1,6 +1,6 @@
 {
   "name": "draftleak",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Stops draft leftovers (chatbot replies, [Your Name], TODO, 'Photo: none') from being published. One file, no dependencies.",
   "type": "module",
   "bin": { "draftleak": "draftleak.mjs" },
